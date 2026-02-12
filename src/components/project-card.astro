@@ -1,0 +1,47 @@
+---
+import { Icon } from "astro-icon/components";
+import type { Project } from "../constants/projects";
+
+type Props = { project: Project };
+const { project } = Astro.props;
+---
+
+<div class="flex gap-2 items-center">
+  <div
+    class="size-12 flex items-center justify-center border border-foreground/10 rounded"
+  >
+    {
+      project.logo ? (
+        <img src={project.logo} alt={project.name} class="size-8 rounded" />
+      ) : (
+        <div class="size-8 rounded bg-foreground/10" />
+      )
+    }
+  </div>
+
+  <div class="flex-1">
+    <div class="inline-flex items-center gap-1 w-full">
+      <h3 class="text-foreground truncate">{project.name}</h3>
+
+      {
+        project.links.map((l) => (
+          <a
+            title={l.name}
+            aria-label={l.name}
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hover:text-primary transition-colors duration-200"
+          >
+            <Icon
+              name={l.icon ?? 'fa7-solid:external-link'}
+              size={16}
+            />
+          </a>
+        ))
+      }
+    </div>
+
+    <p class="text-sm tracking-tight">{project.description}</p>
+  </div>
+</div>

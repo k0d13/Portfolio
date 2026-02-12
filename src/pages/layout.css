@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,500&family=DM+Serif+Display&display=swap");
+@import "tailwindcss";
+@plugin "@tailwindcss/typography";
+@source ".";
+
+.caramel {
+  --color-background: #fdfff4;
+  --color-foreground: #1c1917;
+  --color-primary: #d79030;
+  --color-primary-foreground: #fdfff4;
+}
+
+.sunset {
+  --color-background: #ffe8d6;
+  --color-foreground: #3b2e2a;
+  --color-primary: #ff6b6b;
+  --color-primary-foreground: #ffffff;
+}
+
+.forest {
+  --color-background: #f0f4ef;
+  --color-foreground: #1c2a21;
+  --color-primary: #3a6351;
+  --color-primary-foreground: #eaf4f4;
+}
+
+.ocean {
+  --color-background: #e0f7fa;
+  --color-foreground: #002f3d;
+  --color-primary: #0288d1;
+  --color-primary-foreground: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-primary: var(--color-primary);
+  --color-primary-foreground: var(--color-primary-foreground);
+
+  --font-*: initial;
+  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-serif: "DM Serif Display", serif;
+}
+
+@supports (scrollbar-gutter: stable) {
+  html {
+    scrollbar-gutter: stable both-edges;
+  }
+}

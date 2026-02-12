@@ -1,0 +1,35 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "../_layout.astro";
+import PostCard from "../../components/post-card.astro";
+
+const posts = await getCollection("posts").then((posts) =>
+  posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()),
+);
+---
+
+<Layout title="Kodie Morgan • Posts" back={["/", "home"]}>
+  <header>
+    <h1 class="font-serif text-primary font-medium text-4xl">My Posts</h1>
+
+    <p class="text-balance mt-4 text-sm tracking-tight">
+      My thoughts on software development.
+    </p>
+  </header>
+
+  {
+    posts.length > 0 ? (
+      <section class="mt-8 flex flex-col gap-2">
+        {posts.map((p) => (
+          <PostCard post={p} />
+        ))}
+      </section>
+    ) : (
+      <div class="flex items-center justify-center mt-12 mb-4 w-full">
+        <p class="text-sm tracking-tight">
+          Oops, looks like theres nothing here yet. Check back soon!
+        </p>
+      </div>
+    )
+  }
+</Layout>

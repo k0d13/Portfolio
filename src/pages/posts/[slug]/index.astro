@@ -1,0 +1,62 @@
+---
+import { getCollection } from "astro:content";
+import Layout from "../../_layout.astro";
+import { render } from "astro:content";
+import { getGraph, getArticleSchema } from "../../../utils/schemas";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("posts");
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+if (!post) return { status: 404 };
+const { Content } = await render(post);
+const jsonLd = getGraph([getArticleSchema(post)]);
+---
+
+<Layout title={`${post.data.title} • Kodie Morgan`} back={["/posts", "posts"]}>
+  <script
+    is:inline
+    type="application/ld+json"
+    set:html={JSON.stringify(jsonLd)}
+  />
+
+  <header>
+    <h1 class="font-serif text-primary font-medium text-4xl">
+      {post.data.title}
+    </h1>
+
+    <p class="text-balance mt-4 text-sm tracking-tight">
+      {post.data.description}
+    </p>
+
+    <time
+      datetime={post.data.date.toISOString()}
+      class="mt-2 text-sm tracking-tight"
+    >
+      {
+        post.data.date.toLocaleDateString("en-NZ", {
+          day: "numeric",
+          month: "short",
+          year: "numeric",
+        })
+      }
+    </time>
+  </header>
+
+  <article
+    class="mt-6 prose prose-sm
+      prose-headings:text-foreground prose-headings:font-serif prose-headings:font-medium
+      prose-a:transition-colors prose-a:duration-200 prose-a:hover:text-primary prose-a:underline
+      prose-strong:font-normal prose-strong:text-foreground
+      prose-code:text-[12px] prose-pre:rounded-md prose-pre:text-wrap
+      prose-li:marker:text-foreground"
+  >
+    <hr />
+    <Content />
+  </article>
+</Layout>

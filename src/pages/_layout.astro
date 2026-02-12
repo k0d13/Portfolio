@@ -1,0 +1,29 @@
+---
+import "./layout.css";
+import Navigation from "../components/navigation.astro";
+import { ClientRouter } from "astro:transitions";
+import Footer from "../components/footer/index.astro";
+
+type Props = { title: string; back?: [`/${string}`, string] };
+const { title, back } = Astro.props;
+---
+
+<html lang="en">
+  <head>
+    <ClientRouter />
+
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="generator" content={Astro.generator} />
+    <link rel="icon" type="image/svg+xml" href="/caramel.svg" />
+  </head>
+
+  <body
+    class="caramel max-w-xl mx-auto font-sans my-4 md:my-16 px-4 bg-background text-foreground/80 selection:bg-primary selection:text-primary-foreground"
+  >
+    <Navigation back={back} />
+    <main class="py-8"><slot /></main>
+    <Footer />
+  </body>
+</html>

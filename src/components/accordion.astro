@@ -1,0 +1,42 @@
+---
+import { Icon } from "astro-icon/components";
+
+type Props = { class?: string };
+---
+
+<details class="group">
+  <summary
+    class:list={[
+      "inline-flex w-full items-center justify-center mt-2 cursor-pointer select-none",
+      Astro.props.class,
+    ]}
+  >
+    <slot name="trigger">
+      <Icon
+        name="fa7-solid:chevron-down"
+        size={16}
+        class="transition-transform duration-200 group-open:rotate-180 hover:text-primary"
+      />
+    </slot>
+  </summary>
+
+  <slot name="content" />
+</details>
+
+<style>
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    overflow: hidden;
+    block-size: 0;
+    transition-property: block-size, content-visibility;
+    transition-duration: 250ms;
+    transition-behavior: allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+  }
+</style>
