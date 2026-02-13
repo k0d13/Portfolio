@@ -10,22 +10,22 @@ export const GET: APIRoute = async () => {
   forecastUrl.searchParams.set("forecast_hours", "1");
   forecastUrl.searchParams.set("hourly", "weather_code,is_day");
 
-  const forecast = await fetch(forecastUrl)
-    .then((r) => r.json())
-    .then((r) => ({
-      code: r.hourly.weather_code[0] as keyof typeof ICON_MAPPINGS,
-      isDay: !!r.hourly.is_day[0],
-    }));
+  const forecastRes = await fetch(forecastUrl);
+  const data = await forecastRes.json();
+  const code = data.hourly.weather_code[0] as keyof typeof ICON_MAPPINGS;
+  const isDay = !!data.hourly.is_day[0];
 
   const iconUrl = new URL("https://openweathermap.org/img/wn/");
-  iconUrl.pathname += ICON_MAPPINGS[forecast.code] + (forecast.isDay ? "d" : "n") + "@2x.png";
+  iconUrl.pathname += ICON_MAPPINGS[code] + (isDay ? "d" : "n") + "@2x.png";
 
   const iconRes = await fetch(iconUrl);
-  const resHeaders = new Headers(iconRes.headers);
-  resHeaders.set("Cache-Control", "public, max-age=900");
+
   return new Response(iconRes.body, {
     status: iconRes.status,
-    headers: resHeaders,
+    headers: {
+      "Content-Type": iconRes.headers.get("Content-Type") ?? "image/png",
+      "Cache-Control": "public, max-age=300, s-maxage=900, stale-while-revalidate=60",
+    },
   });
 };
 
