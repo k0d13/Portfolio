@@ -10,22 +10,22 @@
     "start": "wrangler dev"
   },
   "dependencies": {
-    "astro": "^5.17.1",
+    "astro": "^5.18.1",
     "astro-icon": "^1.1.5",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
     "use-lanyard": "^1.7.0"
   },
   "devDependencies": {
-    "@astrojs/cloudflare": "^12.6.12",
-    "@astrojs/mdx": "^4.3.13",
+    "@astrojs/cloudflare": "^12.6.13",
+    "@astrojs/mdx": "^4.3.14",
     "@astrojs/react": "^4.4.2",
-    "@iconify-json/fa7-brands": "^1.2.1",
-    "@iconify-json/fa7-solid": "^1.2.3",
+    "@iconify-json/fa7-brands": "^1.2.2",
+    "@iconify-json/fa7-solid": "^1.2.4",
     "@tailwindcss/typography": "^0.5.19",
-    "@tailwindcss/vite": "^4.1.18",
+    "@tailwindcss/vite": "^4.2.2",
     "@types/react-dom": "^19.2.3",
     "oxfmt": "^0.28.0",
-    "tailwindcss": "^4.1.18"
+    "tailwindcss": "^4.2.2"
   }
 }
