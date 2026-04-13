@@ -5,20 +5,17 @@ export type Skill = {
 
 export default [
   {
-    category: "Languages",
-    items: ["TypeScript", "Python", "C#"],
-  },
-
-  {
     category: "Frontend Frameworks",
     items: [
       "React",
       "Next.js",
       "Astro",
-      "React Native",
-      "Expo",
       "TanStack Start",
       "TanStack Router",
+      "React Native",
+      "Expo",
+      "Expo Router",
+      "React Native Web",
       "SSR",
       "SSG",
     ],
@@ -29,34 +26,41 @@ export default [
     items: [
       "Node.js",
       "Bun",
-      "REST",
-      "WebSockets",
       "Hono",
       "tRPC",
+      "WebSockets",
       "Vercel",
       "Cloudflare",
       "Docker",
+      "Use Workflow",
     ],
   },
 
   {
     category: "UI & Styling",
-    items: ["CSS", "Tailwind CSS", "Shadcn UI", "Chakra UI", "Base UI"],
+    items: [
+      "Tailwind CSS",
+      "Nativewind",
+      "Shadcn UI",
+      "Chakra UI",
+      "Base UI",
+      "React Native Reanimated",
+    ],
   },
 
   {
     category: "State & Type-Safety",
-    items: ["TanStack Table", "TanStack Query", "Schema Validation", "TanStack Form"],
+    items: ["TanStack Query", "TanStack Table", "TanStack Form", "Schema Validation"],
   },
 
   {
     category: "Database & Auth",
-    items: ["SQL", "Prisma", "Drizzle ORM", "Redis", "Better Auth", "JWT", "Sessions"],
+    items: ["SQL", "Prisma", "Drizzle ORM", "Redis", "Better Auth"],
   },
 
   {
     category: "Testing & Quality",
-    items: ["Vitest", "Playwright", "Unit Testing", "Integration Testing", "Linting", "Formatting"],
+    items: ["Vitest", "Playwright", "Linting", "Formatting"],
   },
 
   {
