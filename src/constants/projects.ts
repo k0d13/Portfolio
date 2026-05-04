@@ -39,6 +39,14 @@ export default [
   },
 
   {
+    name: "Tinct",
+    logo: "https://tinct.ink/favicon.svg",
+    description:
+      "Pull colour palettes from any image, Tinct extracts the colours that define it, then highlights combinations that are clear, balanced, and ready to ship.",
+    links: [{ name: "website", url: "https://tinct.ink" }],
+  },
+
+  {
     name: "NPM Packages",
     hidden: true,
     description: "Add WebSocets to Next.js routes; format and parse durations with localisation.",
