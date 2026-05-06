@@ -39,6 +39,14 @@ export default [
   },
 
   {
+    name: "Regexplain",
+    logo: "https://regexpla.in/favicon.svg",
+    description:
+      "Turn any regular expression into a clear, interactive railroad diagram, with plain-English explanations and live match testing.",
+    links: [{ name: "website", url: "https://regexpla.in" }],
+  },
+
+  {
     name: "Tinct",
     logo: "https://tinct.ink/favicon.svg",
     description:
