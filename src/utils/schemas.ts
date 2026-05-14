@@ -4,7 +4,7 @@ import type { CollectionEntry } from "astro:content";
 export const personSchema = {
   "@context": "https://schema.org",
   "@type": "Person",
-  name: "Kodie Morgan",
+  name: "Kodie",
   url: `${import.meta.env.SITE_URL}`,
 } satisfies WithContext<Person>;
 
