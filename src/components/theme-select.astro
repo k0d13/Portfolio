@@ -1,0 +1,57 @@
+---
+const options = [
+  { value: "system", label: "System theme", icon: '<rect x="2" y="3" width="12" height="8.5" rx="1.5"/><path d="M6 14h4M8 11.5V14"/>' },
+  { value: "light", label: "Light theme", icon: '<circle cx="8" cy="8" r="2.75"/><path d="M8 1.5V3M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.06 1.06M11.54 11.54l1.06 1.06M3.4 12.6l1.06-1.06M11.54 4.46l1.06-1.06"/>' },
+  { value: "dark", label: "Dark theme", icon: '<path d="M13.5 9.5A5.5 5.5 0 0 1 6.5 2.5a5.5 5.5 0 1 0 7 7Z"/>' },
+  { value: "f1", label: "F1 theme", icon: '<path d="M3.5 14.5V2M3.5 2.5h10v7h-10"/><path fill="currentColor" stroke="none" d="M3.5 2.5H6v2.33H3.5ZM8.5 2.5H11v2.33H8.5ZM6 4.83h2.5v2.34H6ZM11 4.83h2.5v2.34H11ZM3.5 7.17H6V9.5H3.5ZM8.5 7.17H11V9.5H8.5Z"/>' },
+  { value: "gta", label: "GTA theme", icon: '<path d="M8.5 14.5c0-3 .2-5.5-1-8"/><path d="M7.5 6.5C6 4.5 3.5 4.5 2 5.5M7.5 6.5C9 4.3 11.5 4 13.5 5M7.5 6.5c-2 .2-3.8 1.6-4.3 3.5M7.5 6.5c2-.3 4.2.8 5 2.8M7.5 6.5C7 4.5 7.8 2.5 9.5 1.5"/><path d="M4 14.5h8"/>' },
+];
+---
+
+<div role="radiogroup" aria-label="Theme" class="flex items-center gap-0.5" data-theme-select>
+  {
+    options.map((o) => (
+      <button
+        type="button"
+        role="radio"
+        aria-checked="false"
+        aria-label={o.label}
+        data-value={o.value}
+        class="grid place-items-center size-7 rounded-full text-muted cursor-pointer transition-colors duration-150 hover:text-foreground aria-checked:text-foreground aria-checked:bg-line active:scale-95"
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.4"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          set:html={o.icon}
+        />
+      </button>
+    ))
+  }
+</div>
+
+<script>
+  function sync() {
+    const current = localStorage.getItem("theme") || "system";
+    document.querySelectorAll<HTMLElement>("[data-theme-select] [data-value]").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.value === current));
+    });
+  }
+
+  document.addEventListener("astro:page-load", sync);
+
+  document.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>("[data-theme-select] [data-value]");
+    if (!button) return;
+    localStorage.setItem("theme", button.dataset.value!);
+    document.documentElement.dataset.theme = button.dataset.value;
+    sync();
+    document.dispatchEvent(new CustomEvent("themechange"));
+  });
+</script>

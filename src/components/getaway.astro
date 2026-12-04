@@ -1,0 +1,435 @@
+---
+// Easter egg for the GTA theme: a three-lane getaway. Dodge traffic, the wanted
+// level climbs, and the cops join in. Opened from the avatar
+---
+
+<section id="getaway" class="ga" aria-label="Getaway game" inert>
+  <div class="ga-inner">
+    <canvas class="ga-road" data-ga-road tabindex="0" aria-label="Road, press space to drive"></canvas>
+    <div class="ga-row">
+      <div class="min-w-0">
+        <span class="ga-title" data-ga-title>Getaway</span>
+        <span class="ga-hint" data-ga-hint aria-live="polite"></span>
+      </div>
+      <span class="ga-stars" data-ga-stars aria-label="Wanted level"></span>
+    </div>
+  </div>
+</section>
+
+<script>
+  type Car = { x: number; lane: number; speed: number; cop: boolean };
+  type State = "ready" | "driving" | "wasted";
+
+  const lanes = 3;
+  const laneHeight = 40;
+  const carWidth = 38;
+  const carHeight = 18;
+  const playerX = 48;
+  const trafficSpeed = 0.7;
+  const stagger = 24;
+
+  let state: State = "ready";
+  let open = false;
+  let frame = 0;
+  let last = 0;
+  let elapsed = 0;
+  let distance = 0;
+  let lane = 1;
+  let y = 0;
+  let traffic: Car[] = [];
+  let untilSpawn = 0;
+  let dash = 0;
+  let width = 0;
+  let colours = { line: "", muted: "", foreground: "" };
+
+  // Music: Carly Rae Jepsen's Run Away With Me, Overmono's Pegassi mix, served
+  // from public/music. It plays through like a car radio: each run picks up
+  // where the last left off, even across visits, so losing quickly never
+  // replays the same bit. Quiet enough to sit behind the game
+  const song = { url: "/music/run-away-with-me.m4a", title: "Run Away With Me", artist: "Carly Rae Jepsen" };
+  const volume = 0.32;
+  const saved = "getaway-song";
+
+  let audio: AudioContext | undefined;
+  let master: GainNode | undefined;
+  let track: HTMLAudioElement | undefined;
+  let playing = 0;
+  let wrapping = false;
+
+  function load() {
+    audio ??= new AudioContext();
+    void audio.resume();
+    if (track) return;
+    track = Object.assign(new Audio(song.url), { preload: "auto" });
+    track.currentTime = Number(localStorage.getItem(saved)) || 0;
+    master = audio.createGain();
+    master.gain.value = 0;
+    audio.createMediaElementSource(track).connect(master).connect(audio.destination);
+    // The track ends loud, so fade it out and come back in from the quiet intro
+    track.addEventListener("timeupdate", () => {
+      if (!track || wrapping || track.paused || track.duration - track.currentTime > 1.6) return;
+      wrapping = true;
+      const session = playing;
+      fade(0, 1.2);
+      window.setTimeout(() => {
+        wrapping = false;
+        if (session !== playing || !track) return;
+        track.currentTime = 0;
+        fade(volume, 0.3);
+      }, 1250);
+    });
+  }
+
+  function fade(to: number, seconds: number) {
+    if (!audio || !master) return;
+    const now = audio.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(master.gain.value, now);
+    master.gain.linearRampToValueAtTime(to, now + seconds);
+  }
+
+  function music() {
+    const session = ++playing;
+    if (!track) return;
+    track.play().then(
+      () => session === playing && fade(volume, 1.2),
+      () => {},
+    );
+  }
+
+  function hush(seconds = 0.6) {
+    const session = ++playing;
+    fade(0, seconds);
+    window.setTimeout(() => {
+      if (session !== playing || !track) return;
+      track.pause();
+      localStorage.setItem(saved, track.currentTime.toFixed(1));
+    }, seconds * 1000 + 50);
+  }
+
+  const root = () => document.getElementById("getaway");
+  const part = <T extends HTMLElement>(name: string) => root()!.querySelector<T>(`[data-ga-${name}]`)!;
+  const active = () => document.documentElement.dataset.theme === "gta";
+  const touch = () => matchMedia("(pointer: coarse)").matches;
+  const centre = (l: number) => l * laneHeight + laneHeight / 2;
+  const speed = () => 260 + elapsed * 10;
+  const wanted = () => Math.min(6, Math.floor(elapsed / 10));
+
+  function show(title: string, hint: string, tone = "") {
+    const el = part("title");
+    el.textContent = title;
+    el.dataset.tone = tone;
+    part("hint").textContent = hint;
+  }
+
+  function stars() {
+    const level = state === "ready" ? 0 : wanted();
+    part("stars").innerHTML = Array.from(
+      { length: 6 },
+      (_, i) => `<span${i < level ? ' class="on"' : ""}>★</span>`,
+    ).join("");
+  }
+
+  function size() {
+    const canvas = part<HTMLCanvasElement>("road");
+    const ratio = devicePixelRatio || 1;
+    width = canvas.clientWidth;
+    canvas.width = width * ratio;
+    canvas.height = lanes * laneHeight * ratio;
+    canvas.getContext("2d")!.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const style = getComputedStyle(root()!);
+    colours = {
+      line: style.getPropertyValue("--color-line"),
+      muted: style.getPropertyValue("--color-muted"),
+      foreground: style.getPropertyValue("--color-foreground"),
+    };
+  }
+
+  function reset() {
+    state = "ready";
+    elapsed = 0;
+    distance = 0;
+    lane = 1;
+    y = centre(lane);
+    traffic = [];
+    untilSpawn = 0.6;
+    show("Getaway", touch() ? "Tap to drive, tap above or below the car to switch lanes" : "Press space to drive, then ↑ ↓ to switch lanes");
+    stars();
+    draw(performance.now());
+  }
+
+  function drive() {
+    reset();
+    hush(0.15);
+    state = "driving";
+    void music();
+    show("Drive", `${touch() ? "Tap above or below the car" : "↑ ↓ to switch lanes"}, ♪ ${song.title} by ${song.artist}`);
+    last = performance.now();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function steer(direction: number) {
+    if (state !== "driving") return;
+    lane = Math.max(0, Math.min(lanes - 1, lane + direction));
+  }
+
+  // Traffic comes in waves that block one or two lanes, never all three. Every
+  // car moves at the same speed, so waves keep their spacing and never overlap,
+  // and the next wave waits until there is a clear gap to change lanes in
+  function spawn() {
+    const blocked = Math.random() < 0.35 + wanted() * 0.07 ? 2 : 1;
+    const taken = [0, 1, 2].sort(() => Math.random() - 0.5).slice(0, blocked);
+    for (const l of taken) {
+      traffic.push({
+        x: width + 20 + Math.random() * stagger,
+        lane: l,
+        speed: trafficSpeed,
+        cop: wanted() >= 2 && Math.random() < 0.15 * wanted(),
+      });
+    }
+    // Time for a car to pass the player, plus a gap that shrinks as it gets faster
+    const closing = speed() * trafficSpeed;
+    const passing = (carWidth * 2 + stagger) / closing;
+    const gap = Math.max(0.2, 0.6 - elapsed * 0.006);
+    untilSpawn = passing + gap + Math.random() * 0.2;
+  }
+
+  function tick(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const before = wanted();
+    elapsed += dt;
+    distance += speed() * dt;
+    if (wanted() !== before) stars();
+
+    y += (centre(lane) - y) * Math.min(1, dt * 16);
+    dash = (dash + speed() * dt) % 28;
+
+    untilSpawn -= dt;
+    if (untilSpawn <= 0) spawn();
+    for (const car of traffic) car.x -= speed() * car.speed * dt;
+    traffic = traffic.filter((car) => car.x > -carWidth - 10);
+
+    const hit = traffic.some(
+      (car) =>
+        car.x < playerX + carWidth - 4 &&
+        car.x + carWidth - 4 > playerX &&
+        Math.abs(centre(car.lane) - y) < carHeight - 4,
+    );
+
+    draw(now);
+    if (hit) return wasted();
+    frame = requestAnimationFrame(tick);
+  }
+
+  function wasted() {
+    state = "wasted";
+    cancelAnimationFrame(frame);
+    hush(0.8);
+    const metres = Math.round(distance / 10);
+    const previous = Number(localStorage.getItem("getaway-best")) || 0;
+    localStorage.setItem("getaway-best", String(Math.max(metres, previous)));
+    const again = touch() ? "tap to go again" : "space to go again";
+    show(
+      "Wasted",
+      metres > previous
+        ? `${metres.toLocaleString()} m, a new best, ${again}`
+        : `${metres.toLocaleString()} m, best ${previous.toLocaleString()} m, ${again}`,
+      "wasted",
+    );
+  }
+
+  function car(ctx: CanvasRenderingContext2D, x: number, cy: number, fill: string | CanvasGradient) {
+    const top = cy - carHeight / 2;
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.roundRect(x, top, carWidth, carHeight, 6);
+    ctx.fill();
+    ctx.fillStyle = "rgb(0 0 0 / 0.22)";
+    ctx.beginPath();
+    ctx.roundRect(x + carWidth * 0.52, top + 3, 9, carHeight - 6, 3);
+    ctx.fill();
+  }
+
+  function draw(now: number) {
+    const ctx = part<HTMLCanvasElement>("road").getContext("2d")!;
+    const height = lanes * laneHeight;
+    ctx.clearRect(0, 0, width, height);
+
+    ctx.strokeStyle = colours.line;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    for (const edge of [1, height - 1]) {
+      ctx.beginPath();
+      ctx.moveTo(0, edge);
+      ctx.lineTo(width, edge);
+      ctx.stroke();
+    }
+    ctx.setLineDash([14, 14]);
+    ctx.lineDashOffset = dash;
+    for (let l = 1; l < lanes; l++) {
+      ctx.beginPath();
+      ctx.moveTo(0, l * laneHeight);
+      ctx.lineTo(width, l * laneHeight);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+
+    for (const t of traffic) {
+      const cy = centre(t.lane);
+      car(ctx, t.x, cy, t.cop ? colours.foreground : colours.muted);
+      if (t.cop) {
+        const flash = Math.floor(now / 140) % 2 === 0;
+        ctx.fillStyle = flash ? "#ff3d5a" : "#3d7bff";
+        ctx.fillRect(t.x + 12, cy - 2.5, 5, 5);
+        ctx.fillStyle = flash ? "#3d7bff" : "#ff3d5a";
+        ctx.fillRect(t.x + 18, cy - 2.5, 5, 5);
+      }
+    }
+
+    const vice = ctx.createLinearGradient(playerX, 0, playerX + carWidth, 0);
+    vice.addColorStop(0, "#ffc29d");
+    vice.addColorStop(0.5, "#eb959b");
+    vice.addColorStop(1, "#bc75b9");
+    car(ctx, playerX, y, vice);
+  }
+
+  function toggle(next = !open) {
+    const el = root();
+    if (!el) return;
+    open = next;
+    el.toggleAttribute("data-open", open);
+    el.inert = !open;
+    document.querySelector("[data-egg]")?.setAttribute("aria-expanded", String(open));
+    cancelAnimationFrame(frame);
+    if (!open) hush();
+    if (open) {
+      load();
+      size();
+      reset();
+      part("road").focus({ preventScroll: true });
+    }
+  }
+
+  document.addEventListener("astro:before-swap", () => toggle(false));
+  document.addEventListener("themechange", () => toggle(false));
+  addEventListener("resize", () => open && (size(), draw(performance.now())));
+
+  document.addEventListener("click", (event) => {
+    if (active() && (event.target as Element).closest("[data-egg]")) toggle();
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    const canvas = (event.target as Element).closest<HTMLCanvasElement>("[data-ga-road]");
+    if (!open || !canvas) return;
+    if (state !== "driving") return drive();
+    const tapY = event.clientY - canvas.getBoundingClientRect().top;
+    steer(tapY < y ? -1 : 1);
+  });
+
+  // Hide the cursor once it rests over the road, any movement brings it back
+  let idle = 0;
+  document.addEventListener("pointermove", (event) => {
+    const canvas = (event.target as Element).closest<HTMLElement>("[data-ga-road]");
+    clearTimeout(idle);
+    document.querySelector("[data-ga-road]")?.removeAttribute("data-idle");
+    if (canvas && event.pointerType === "mouse") idle = window.setTimeout(() => canvas.setAttribute("data-idle", ""), 800);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (!open) return;
+    if (event.key === "Escape") return toggle(false);
+    if (event.key === " " || event.key === "Enter") {
+      if ((event.target as Element).closest("button, a")) return;
+      event.preventDefault();
+      if (state !== "driving" && !event.repeat) drive();
+      return;
+    }
+    const up = event.key === "ArrowUp" || event.key.toLowerCase() === "w";
+    const down = event.key === "ArrowDown" || event.key.toLowerCase() === "s";
+    if (!up && !down) return;
+    event.preventDefault();
+    steer(up ? -1 : 1);
+  });
+</script>
+
+<style>
+  .ga {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 200ms ease;
+  }
+
+  .ga[data-open] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .ga-inner {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ga-road {
+    display: block;
+    width: 100%;
+    height: 120px;
+    margin-top: 2rem;
+    cursor: pointer;
+    outline: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ga-road[data-idle] {
+    cursor: none;
+  }
+
+  .ga-row {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 0.75rem;
+  }
+
+  .ga-title {
+    display: block;
+    font-weight: 500;
+  }
+
+  .ga-title[data-tone="wasted"] {
+    font-family: "Pricedown Bl", "Inter", system-ui, sans-serif;
+    font-size: 1.5rem;
+    line-height: 1.5rem;
+    color: #e5321f;
+  }
+
+  .ga-hint {
+    display: block;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ga-stars {
+    display: flex;
+    gap: 0.125rem;
+    flex-shrink: 0;
+    color: var(--color-line);
+    font-size: 1rem;
+    letter-spacing: 0;
+  }
+
+  .ga-stars :global(.on) {
+    color: var(--vice-pink);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ga {
+      transition: none;
+    }
+  }
+</style>

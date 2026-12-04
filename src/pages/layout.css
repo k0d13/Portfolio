@@ -1,27 +1,150 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap");
+/* f1.com first, so the Google copy of Titillium Web overrides its own (which blocks other sites) */
+@import url("https://www.formula1.com/s/fonts.css");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..600&family=Titillium+Web:ital,wght@0,400;0,600;0,700;1,700;1,900&display=swap");
+@import url("https://fonts.cdnfonts.com/css/pricedown");
+@import url("https://fonts.cdnfonts.com/css/chalet");
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 @source ".";
 
 :root {
-  --color-background: #fdfdfc;
-  --color-foreground: #111111;
-  --color-prose: #3a3a39;
-  --color-muted: rgb(0 0 0 / 0.46);
-  --color-line: #e8e8e6;
-  --color-underline: rgb(0 0 0 / 0.22);
-  color-scheme: light;
+  --color-background: light-dark(#fdfdfc, #131312);
+  --color-foreground: light-dark(#111111, #f4f4f3);
+  --color-prose: light-dark(#3a3a39, #d2d2d0);
+  --color-muted: light-dark(rgb(0 0 0 / 0.46), rgb(255 255 255 / 0.5));
+  --color-line: light-dark(#e8e8e6, #2a2a29);
+  --color-underline: light-dark(rgb(0 0 0 / 0.22), rgb(255 255 255 / 0.28));
+  --avatar-0: #e5a244;
+  --avatar-1: #de993a;
+  --avatar-2: #d79030;
+  --avatar-3: #d08826;
+  --avatar-4: #c97f1a;
+  --avatar-5: #c2760c;
+  color-scheme: light dark;
+
+  &[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  &[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  &[data-theme="f1"] {
+    --color-background: #15151e;
+    --color-foreground: #ffffff;
+    --color-prose: #d4d4d8;
+    --color-muted: rgb(255 255 255 / 0.55);
+    --color-line: #2c2c38;
+    --color-underline: #e10600;
+    --f1-red: #e10600;
+    --avatar-0: #ff2b1c;
+    --avatar-1: #f42115;
+    --avatar-2: #e9180f;
+    --avatar-3: #dc1009;
+    --avatar-4: #cd0904;
+    --avatar-5: #bd0301;
+    color-scheme: dark;
+    accent-color: var(--f1-red);
+  }
+
+  /* Taken from rockstargames.com/VI: night navy, lavender text, the pink Buy
+     Now button and the peach to orchid sunset */
+  &[data-theme="gta"] {
+    --color-background: #0c0d1b;
+    --color-foreground: #ffffff;
+    --color-prose: #e5ddff;
+    --color-muted: rgb(204 194 245 / 0.62);
+    --color-line: #26263f;
+    --color-underline: #ffb2c6;
+    --vice-pink: #ffb2c6;
+    --vice: linear-gradient(90deg, #ffc29d, #eb959b 50%, #bc75b9);
+    --avatar-0: #ffc29d;
+    --avatar-1: #f9b09c;
+    --avatar-2: #f29f9b;
+    --avatar-3: #e18fa5;
+    --avatar-4: #cf82af;
+    --avatar-5: #bc75b9;
+    color-scheme: dark;
+    accent-color: var(--vice-pink);
+  }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --color-background: #131312;
-    --color-foreground: #f4f4f3;
-    --color-prose: #d2d2d0;
-    --color-muted: rgb(255 255 255 / 0.5);
-    --color-line: #2a2a29;
-    --color-underline: rgb(255 255 255 / 0.28);
-    color-scheme: dark;
+/* F1 theme: broadcast graphics, red everywhere it counts */
+[data-theme="f1"] {
+  &::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 4px;
+    background: var(--f1-red);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  & ::selection {
+    background: var(--f1-red);
+    color: #fff;
+  }
+
+  /* Same pairing as f1.com: Formula1 Black headings, Titillium Web body */
+  & body {
+    font-family: "Titillium Web", system-ui, sans-serif;
+    font-size: 16px;
+    letter-spacing: 0;
+  }
+
+  & h1,
+  & section > h2 {
+    font-family: "Formula1", "Titillium Web", system-ui, sans-serif;
+    font-weight: 900;
+    font-style: normal;
+  }
+
+  & h1 {
+    text-transform: uppercase;
+    font-size: 1.25rem;
+    line-height: 1.5rem;
+  }
+
+  & section > h2 {
+    width: fit-content;
+    padding: 0.125rem 0.75rem;
+    line-height: 1.25rem;
+    background: var(--f1-red);
+    color: #fff;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.25rem;
+  }
+
+  & li > span.text-muted {
+    font-family: "Formula1", "Titillium Web", system-ui, sans-serif;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  & .font-medium,
+  & .link {
+    font-weight: 700;
+  }
+
+  & .link {
+    text-decoration-thickness: 2px;
+  }
+
+  & [data-leader] {
+    height: 3px;
+    background: var(--color-line);
+  }
+
+  & a:hover [data-leader] {
+    background: repeating-linear-gradient(90deg, var(--f1-red) 0 10px, #fff 10px 20px);
+  }
+
+  & [data-theme-select] [aria-checked="true"] {
+    background: var(--f1-red);
+    color: #fff;
   }
 }
 
@@ -62,6 +185,85 @@
 
   &:hover {
     text-decoration-color: currentColor;
+  }
+}
+
+/* GTA theme: Vice City sunset, Pricedown headings, Chalet body like the game menus */
+[data-theme="gta"] {
+  overflow-x: clip;
+  background: var(--color-background);
+
+  &::after {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: 4px;
+    background: var(--vice);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Dusk glow behind the top of the page, scrolls away with it */
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 100vw;
+    height: 28rem;
+    translate: -50% 0;
+    pointer-events: none;
+    background:
+      radial-gradient(50% 70% at 50% 0%, rgb(188 117 185 / 0.16), transparent),
+      radial-gradient(35% 50% at 25% 0%, rgb(255 194 157 / 0.1), transparent),
+      radial-gradient(60% 90% at 50% 0%, #1f1f38, transparent);
+  }
+
+  & body {
+    position: relative;
+    background: transparent;
+    font-family: "Chalet", "Inter", system-ui, sans-serif;
+    font-size: 14.5px;
+    letter-spacing: 0.015em;
+  }
+
+  & ::selection {
+    background: var(--vice-pink);
+    color: #0c0d1b;
+  }
+
+  & h1,
+  & section > h2 {
+    font-family: "Pricedown Bl", "Inter", system-ui, sans-serif;
+    font-weight: 900;
+    background: var(--vice);
+    background-clip: text;
+    color: transparent;
+    width: fit-content;
+  }
+
+  & h1 {
+    font-size: 1.75rem;
+    line-height: 1.5rem;
+  }
+
+  & section > h2 {
+    font-size: 1.5rem;
+    line-height: 1.25rem;
+    margin-bottom: 0.5rem;
+  }
+
+  & [data-leader] {
+    height: 2px;
+  }
+
+  & a:hover [data-leader] {
+    background: var(--vice);
+  }
+
+  & [data-theme-select] [aria-checked="true"] {
+    background: var(--vice);
+    color: #0c0d1b;
   }
 }
 

@@ -1,0 +1,334 @@
+---
+// Easter egg for the F1 theme: a start-lights reaction test that unfolds under
+// the header. Opened from the avatar, or by typing "lawson"
+---
+
+<section id="lights-out" class="lo" aria-label="Reaction time test" inert>
+  <div class="lo-inner">
+    <button type="button" class="lo-gantry" data-lo-area aria-label="Start lights, react when they go out">
+      {
+        [0, 1, 2, 3, 4].map(() => (
+          <span class="lo-pod" aria-hidden="true">
+            <span />
+            <span />
+            <span class="lo-red" />
+            <span class="lo-red" />
+          </span>
+        ))
+      }
+    </button>
+    <div class="lo-row">
+      <div class="min-w-0">
+        <span class="lo-time" data-lo-time>Lights out</span>
+        <span class="lo-hint" data-lo-hint aria-live="polite"></span>
+      </div>
+      <span class="lo-best" data-lo-best></span>
+    </div>
+  </div>
+</section>
+
+<script>
+  type State = "idle" | "lights" | "out" | "done";
+  let state: State = "idle";
+  let timers: number[] = [];
+  let outAt = 0;
+  let current: symbol | undefined;
+
+  const root = () => document.getElementById("lights-out");
+  const part = (name: string) => root()!.querySelector<HTMLElement>(`[data-lo-${name}]`)!;
+  const action = () => (matchMedia("(pointer: coarse)").matches ? "Tap" : "Click or press space");
+  const active = () => document.documentElement.dataset.theme === "f1";
+  const seconds = (ms: number) => (ms / 1000).toFixed(3);
+
+  // The start beeps are the broadcast clip, hotlinked so it stays out of the repo.
+  // Its five beeps start 0.53 s in and are one second apart
+  const clipUrl = "https://www.myinstants.com/media/sounds/f1-lights.mp3";
+  const firstBeep = 530;
+  let clip: HTMLAudioElement | undefined;
+
+  // Jump start and new best sounds are synthesised, the context is created on
+  // the click that opens the game
+  let audio: AudioContext | undefined;
+
+  function tone(frequency: number, duration: number, type: OscillatorType = "square", volume = 0.06, delay = 0) {
+    if (!audio) return;
+    const start = audio.currentTime + delay;
+    const oscillator = audio.createOscillator();
+    const gain = audio.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(volume, start + 0.008);
+    gain.gain.setValueAtTime(volume, start + duration - 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    oscillator.connect(gain).connect(audio.destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration + 0.02);
+  }
+
+  function silence() {
+    clip?.pause();
+  }
+
+  function clear() {
+    timers.forEach(clearTimeout);
+    timers = [];
+  }
+
+  function setLit(count: number) {
+    root()!.querySelectorAll(".lo-pod").forEach((pod, i) => pod.classList.toggle("lit", i < count));
+  }
+
+  function show(time: string, hint: string, tone = "") {
+    const el = part("time");
+    el.textContent = time;
+    el.dataset.tone = tone;
+    part("hint").textContent = hint;
+  }
+
+  function best() {
+    const value = Number(localStorage.getItem("lights-out-best"));
+    part("best").textContent = value ? `Best ${seconds(value)}` : "";
+  }
+
+  // Lights follow the clip, out 0.2 to 3 s after the fifth like a real start
+  function schedule() {
+    for (let i = 1; i <= 5; i++) {
+      timers.push(window.setTimeout(() => setLit(i), firstBeep + (i - 1) * 1000));
+    }
+    timers.push(
+      window.setTimeout(
+        () => {
+          setLit(0);
+          silence();
+          outAt = performance.now();
+          state = "out";
+        },
+        firstBeep + 4000 + 200 + Math.random() * 2800,
+      ),
+    );
+  }
+
+  function run() {
+    clear();
+    state = "lights";
+    setLit(0);
+    best();
+    show("Lights out", `${action()} when they go out`);
+    const id = Symbol();
+    current = id;
+    if (!clip) return schedule();
+    clip.currentTime = 0;
+    // Start the lights once the clip is actually playing so they stay in sync,
+    // or straight away if it can't play
+    clip.play().then(
+      () => current === id && state === "lights" && schedule(),
+      () => current === id && state === "lights" && schedule(),
+    );
+  }
+
+  function react() {
+    if (state === "done") return run();
+    if (state === "lights") {
+      clear();
+      setLit(0);
+      silence();
+      state = "done";
+      tone(160, 0.45, "sawtooth", 0.05);
+      return show("Jump start", `${action()} to try again`, "jump");
+    }
+    if (state !== "out") return;
+
+    state = "done";
+    const ms = Math.round(performance.now() - outAt);
+    const previous = Number(localStorage.getItem("lights-out-best")) || Infinity;
+    if (ms < previous) {
+      localStorage.setItem("lights-out-best", String(ms));
+      tone(1320, 0.08, "sine", 0.07);
+      tone(1760, 0.12, "sine", 0.07, 0.09);
+    }
+    best();
+    show(seconds(ms), ms < previous ? "New best, go again?" : "Go again?", ms < previous ? "best" : "");
+  }
+
+  function toggle(open = state === "idle") {
+    const el = root();
+    if (!el) return;
+    el.toggleAttribute("data-open", open);
+    el.inert = !open;
+    document.querySelector("[data-egg]")?.setAttribute("aria-expanded", String(open));
+    if (open) {
+      audio ??= new AudioContext();
+      void audio.resume();
+      clip ??= Object.assign(new Audio(clipUrl), { preload: "auto" });
+      part("area").focus({ preventScroll: true });
+      run();
+    } else {
+      clear();
+      setLit(0);
+      silence();
+      current = undefined;
+      state = "idle";
+    }
+  }
+
+  document.addEventListener("astro:before-swap", () => toggle(false));
+  document.addEventListener("themechange", () => toggle(false));
+
+  document.addEventListener("click", (event) => {
+    if (active() && (event.target as Element).closest("[data-egg]")) toggle();
+  });
+
+  document.addEventListener("pointerdown", (event) => {
+    if (state !== "idle" && (event.target as Element).closest("[data-lo-area]")) react();
+  });
+
+  let typed = "";
+  document.addEventListener("keydown", (event) => {
+    if (state !== "idle") {
+      if (event.key === "Escape") return toggle(false);
+      if ((event.key === " " || event.key === "Enter") && (event.target as Element).closest("[data-lo-area]")) {
+        event.preventDefault();
+        if (!event.repeat) react();
+      }
+      return;
+    }
+    if (!root() || event.key.length !== 1 || (event.target as Element).closest("input, textarea, [contenteditable]")) return;
+    typed = (typed + event.key.toLowerCase()).slice(-6);
+    if (typed === "lawson" && active()) toggle(true);
+  });
+</script>
+
+<style>
+  .lo {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 320ms cubic-bezier(0.2, 0, 0, 1),
+      opacity 200ms ease;
+  }
+
+  .lo[data-open] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  /* Padding gives the glow room inside the clip, the negative margin keeps
+     the layout where it was */
+  .lo-inner {
+    min-height: 0;
+    overflow: hidden;
+    padding: 0 1.5rem 0.75rem;
+    margin: 0 -1.5rem -0.75rem;
+  }
+
+  /* The gantry: a beam across the track with five light pods hanging off it */
+  .lo-gantry {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    width: 100%;
+    margin-top: 2rem;
+    padding-top: 0.75rem;
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .lo-gantry::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0.75rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--color-line);
+    background: repeating-linear-gradient(-45deg, var(--color-line) 0 6px, transparent 6px 12px);
+  }
+
+  .lo-gantry:focus-visible .lo-pod {
+    border-color: var(--color-muted);
+  }
+
+  .lo-pod {
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    padding: 0.5rem;
+    border-radius: 0.625rem;
+    background: #0a0a0f;
+    border: 1px solid var(--color-line);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+  }
+
+  .lo-pod span {
+    width: 1.375rem;
+    height: 1.375rem;
+    border-radius: 999px;
+    background: radial-gradient(circle at 35% 30%, #2a2a34, #15151c 70%);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6);
+    transition:
+      background 50ms,
+      box-shadow 50ms;
+  }
+
+  .lo-pod:global(.lit) .lo-red {
+    background: radial-gradient(circle at 35% 30%, #ff8a7a, #ff1a0d 45%, #b30500 80%);
+    box-shadow:
+      0 0 10px rgb(255 26 13 / 0.75),
+      0 0 26px rgb(225 6 0 / 0.4);
+  }
+
+  .lo-row {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-top: 1rem;
+  }
+
+  .lo-time {
+    display: block;
+    font-family: "Formula1", "Titillium Web", system-ui, sans-serif;
+    font-weight: 900;
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lo-time[data-tone="jump"] {
+    color: #ff1a0d;
+  }
+
+  /* Purple, like a fastest lap on the timing screens */
+  .lo-time[data-tone="best"] {
+    color: #a855f7;
+  }
+
+  .lo-hint {
+    display: block;
+    color: var(--color-muted);
+  }
+
+  .lo-best {
+    flex-shrink: 0;
+    font-family: "Formula1", "Titillium Web", system-ui, sans-serif;
+    font-size: 0.8125rem;
+    line-height: 1.5rem;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .lo {
+      transition: none;
+    }
+  }
+</style>

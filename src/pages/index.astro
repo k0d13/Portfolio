@@ -4,11 +4,14 @@ import Layout from "./_layout.astro";
 import Section from "../components/section.astro";
 import Row from "../components/row.astro";
 import ProjectRows from "../components/project-rows.astro";
+import LightsOut from "../components/lights-out.astro";
+import Avatar from "../components/avatar.astro";
+import Getaway from "../components/getaway.astro";
 import socials from "../constants/socials";
 import groups from "../constants/projects";
 
 const social = Object.fromEntries(socials.map((s) => [s.name, s.url]));
-const inline = ["Reckon", "Evaluate", "next-ws"].map(
+const inline = ["Reckon", "Evaluate", "next-ws", "SayKit"].map(
   (name) => groups.flatMap((g) => g.projects).find((p) => p.name === name)!,
 );
 
@@ -19,17 +22,22 @@ const posts = await getCollection("posts").then((posts) =>
 
 <Layout title="Kodie">
   <header class="flex items-center gap-3.5">
-    <img src="/caramel.svg" alt="" width={44} height={44} class="size-11 rounded-full shrink-0" />
+    <button type="button" data-egg disabled aria-expanded="false" class="shrink-0 rounded-full enabled:cursor-pointer transition-transform duration-150 ease-out enabled:active:scale-95">
+      <Avatar />
+    </button>
     <div>
       <h1 class="font-medium" transition:name="name">Kodie</h1>
       <p class="text-muted">Software developer in New Zealand</p>
     </div>
   </header>
 
+  <LightsOut />
+  <Getaway />
+
   <div class="mt-10 space-y-5 text-pretty text-prose leading-7">
     <p>
-      I build web applications, with a soft spot for clean architecture and
-      code that's still pleasant to work on years after it was written.
+      I make software, with a soft spot for clean architecture and code
+      that's still pleasant to work on years after it was written.
     </p>
 
     <p>
@@ -74,3 +82,28 @@ const posts = await getCollection("posts").then((posts) =>
     )
   }
 </Layout>
+
+<script>
+  // The avatar opens a mini game, but only in the themes that have one
+  const games: Record<string, { id: string; label: string }> = {
+    f1: { id: "lights-out", label: "Lights out" },
+    gta: { id: "getaway", label: "Getaway" },
+  };
+
+  function syncEgg() {
+    const button = document.querySelector("[data-egg]");
+    if (!button) return;
+    const game = games[document.documentElement.dataset.theme ?? ""];
+    button.toggleAttribute("disabled", !game);
+    if (game) {
+      button.setAttribute("aria-label", game.label);
+      button.setAttribute("aria-controls", game.id);
+    } else {
+      button.removeAttribute("aria-label");
+      button.removeAttribute("aria-controls");
+    }
+  }
+
+  document.addEventListener("astro:page-load", syncEgg);
+  document.addEventListener("themechange", syncEgg);
+</script>

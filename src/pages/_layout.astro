@@ -3,6 +3,7 @@ import "./layout.css";
 import Navigation from "../components/navigation.astro";
 import { ClientRouter } from "astro:transitions";
 import Footer from "../components/footer/index.astro";
+import ThemeSelect from "../components/theme-select.astro";
 
 type Props = { title: string; back?: [`/${string}`, string] };
 const { title, back } = Astro.props;
@@ -11,6 +12,12 @@ const { title, back } = Astro.props;
 <html lang="en">
   <head>
     <ClientRouter />
+    <script is:inline>
+      const applyTheme = () =>
+        (document.documentElement.dataset.theme = localStorage.getItem("theme") || "system");
+      applyTheme();
+      document.addEventListener("astro:after-swap", applyTheme);
+    </script>
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
@@ -20,9 +27,12 @@ const { title, back } = Astro.props;
   </head>
 
   <body
-    class="max-w-[36rem] mx-auto font-sans px-4 pt-16 pb-12 md:pt-28 bg-background text-foreground selection:bg-foreground selection:text-background"
+    class="max-w-[36rem] mx-auto font-sans px-4 pt-6 pb-12 md:pt-12 bg-background text-foreground selection:bg-foreground selection:text-background"
   >
-    {back && <Navigation back={back} />}
+    <div class="flex items-center justify-between h-6 mb-8 md:mb-10">
+      {back ? <Navigation back={back} /> : <span />}
+      <ThemeSelect />
+    </div>
     <main><slot /></main>
     <Footer />
   </body>
