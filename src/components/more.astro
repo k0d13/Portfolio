@@ -1,0 +1,64 @@
+---
+type Props = { count: number };
+const { count } = Astro.props;
+---
+
+<li>
+<details class="group/more">
+  <summary
+    class="grid sm:grid-cols-[7rem_1fr] sm:gap-x-4 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden"
+  >
+    <span class="hidden sm:block"></span>
+    <span
+      class="flex items-center gap-1.5 py-2.5 text-sm text-muted hover:text-foreground transition-colors duration-150"
+    >
+      <span class="group-open/more:hidden">{count} more</span>
+      <span class="hidden group-open/more:inline">Show less</span>
+      <svg
+        width="10"
+        height="10"
+        viewBox="0 0 10 10"
+        fill="none"
+        aria-hidden="true"
+        class="transition-transform duration-200 group-open/more:rotate-180"
+      >
+        <path
+          d="M2 3.75 5 6.75 8 3.75"
+          stroke="currentColor"
+          stroke-width="1.25"
+          stroke-linecap="round"
+          stroke-linejoin="round"></path>
+      </svg>
+    </span>
+  </summary>
+
+  <ul><slot /></ul>
+</details>
+</li>
+
+<style>
+  :root {
+    interpolate-size: allow-keywords;
+  }
+
+  details::details-content {
+    overflow: hidden;
+    block-size: 0;
+    opacity: 0;
+    transition-property: block-size, opacity, content-visibility;
+    transition-duration: 250ms;
+    transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  details[open]::details-content {
+    block-size: auto;
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition-duration: 0s;
+    }
+  }
+</style>

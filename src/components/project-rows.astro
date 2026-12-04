@@ -1,0 +1,39 @@
+---
+import Row from "./row.astro";
+import More from "./more.astro";
+import type { Project, ProjectGroup } from "../constants/projects";
+
+type Props = { groups: ProjectGroup[] };
+const { groups } = Astro.props;
+
+function host(url: string) {
+  const { hostname } = new URL(url);
+  return hostname === "github.com" ? "GitHub" : hostname.replace(/^www\./, "");
+}
+---
+
+{
+  groups.map(({ label, projects }) => {
+    const shown = projects.filter((p) => !p.more);
+    const more = projects.filter((p) => p.more);
+    const row = (p: Project, label?: string) => (
+      <Row label={label} href={p.url} external>
+        <span class="flex items-center gap-2">
+          {p.logo && (
+            <img src={p.logo} alt="" width={14} height={14} class="size-3.5 rounded-[3px]" />
+          )}
+          {p.name}
+        </span>
+        <Fragment slot="detail">{p.description}</Fragment>
+        <Fragment slot="end">{p.linkLabel ?? host(p.url)}</Fragment>
+      </Row>
+    );
+
+    return (
+      <>
+        {shown.map((p, i) => row(p, i === 0 ? label : undefined))}
+        {more.length > 0 && <More count={more.length}>{more.map((p) => row(p))}</More>}
+      </>
+    );
+  })
+}

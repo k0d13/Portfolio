@@ -1,0 +1,34 @@
+---
+type Props = {
+  /** Shown in the left column, usually only on the first row of a group */
+  label?: string;
+  href: string;
+  external?: boolean;
+};
+const { label, href, external } = Astro.props;
+const hasDetail = Astro.slots.has("detail");
+---
+
+<li class="sm:grid sm:grid-cols-[7rem_1fr] sm:gap-x-4">
+  {
+    label ? (
+      <span class="block text-muted text-sm pt-4 sm:pt-2.5 tabular-nums">{label}</span>
+    ) : (
+      <span class="hidden sm:block" />
+    )
+  }
+
+  <a
+    href={href}
+    target={external ? "_blank" : "_self"}
+    rel={external ? "noopener noreferrer" : undefined}
+    class="block py-2.5 min-w-0 transition-opacity duration-150 group-has-[a:hover]/list:opacity-50 hover:opacity-100!"
+  >
+    <span class="flex items-center gap-3 min-w-0">
+      <span class="min-w-0 font-medium"><slot /></span>
+      <span aria-hidden="true" class="hidden sm:block flex-1 h-px bg-line"></span>
+      <span class="hidden sm:inline text-muted text-sm shrink-0 tabular-nums"><slot name="end" /></span>
+    </span>
+    {hasDetail && <span class="block text-muted mt-0.5 text-pretty"><slot name="detail" /></span>}
+  </a>
+</li>

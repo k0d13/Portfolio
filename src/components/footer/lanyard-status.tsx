@@ -26,10 +26,10 @@ function LanyardStatus() {
     getActivityString(presence?.activities?.[0], presence?.discord_status);
 
   return (
-    <span className="flex items-center gap-1 flex-1 min-w-0">
-      <div style={{ backgroundColor: statusColour }} className="size-2 rounded-full" />
+    <span className="flex items-center gap-2 flex-1 min-w-0">
+      <div style={{ backgroundColor: statusColour }} className="size-1.5 rounded-full shrink-0" />
 
-      <span className="text-xs truncate">
+      <span className="truncate">
         {activityPrefix} {activityTarget}
       </span>
     </span>

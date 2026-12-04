@@ -1,75 +1,76 @@
 ---
+import { getCollection } from "astro:content";
 import Layout from "./_layout.astro";
+import Section from "../components/section.astro";
+import Row from "../components/row.astro";
+import ProjectRows from "../components/project-rows.astro";
 import socials from "../constants/socials";
-import { Icon } from "astro-icon/components";
-import projects from "../constants/projects";
-import ProjectCard from "../components/project-card.astro";
-import Accordion from "../components/accordion.astro";
+import groups from "../constants/projects";
+
+const social = Object.fromEntries(socials.map((s) => [s.name, s.url]));
+const inline = ["Reckon", "Evaluate", "next-ws"].map(
+  (name) => groups.flatMap((g) => g.projects).find((p) => p.name === name)!,
+);
+
+const posts = await getCollection("posts").then((posts) =>
+  posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()),
+);
 ---
 
 <Layout title="Kodie">
-  <header>
-    <h1 class="font-serif text-primary font-medium text-4xl">
-      <span transition:name="name">Kodie</span>
-    </h1>
-
-    <p class="text-xs tracking-widest uppercase mt-2">
-      Based in NZ
-    </p>
-
-    <p class="text-balance mt-4 text-sm tracking-tight">
-      <span class="font-normal text-foreground">Software developer</span> focused
-      on building modern web applications with clean architecture and long-term maintainability.
-    </p>
+  <header class="flex items-center gap-3.5">
+    <img src="/caramel.svg" alt="" width={44} height={44} class="size-11 rounded-full shrink-0" />
+    <div>
+      <h1 class="font-medium" transition:name="name">Kodie</h1>
+      <p class="text-muted">Software developer in New Zealand</p>
+    </div>
   </header>
 
-  <section class="mt-2">
-    <h2 class="text-sm tracking-tight">What I work on</h2>
+  <div class="mt-10 space-y-5 text-pretty text-prose leading-7">
+    <p>
+      I build web applications, with a soft spot for clean architecture and
+      code that's still pleasant to work on years after it was written.
+    </p>
 
-    <ul class="ml-6 list-disc list-outside text-sm tracking-tight">
-      <li>Frontend systems designed to age well</li>
-      <li>Backend logic that's boring (on purpose)</li>
-      <li>Products built to survive their first rewrite</li>
-    </ul>
-  </section>
+    <p>
+      Most of what I make are things I wanted to exist, like
+      {inline.map((p, i) => (
+        <>
+          <a href={p.url} target="_blank" rel="noopener noreferrer" class="link whitespace-nowrap">
+            {p.logo && <img src={p.logo} alt="" width={14} height={14} class="inline size-3.5 rounded-[3px] mr-1 -mt-0.5" />}{p.name}</a>{i < inline.length - 2 ? ", " : i === inline.length - 2 ? " and " : ""}
+        </>
+      ))}.
+      It's always a nice surprise when someone else finds them useful too.
+    </p>
 
-  <section class="mt-2">
-    <nav class="flex flex-wrap items-center gap-2">
-      {
-        socials.map((s) => (
-          <a
-            href={s.url}
-            target={s.target}
-            rel={s.target === "_blank" ? "noopener noreferrer" : undefined}
-            class="group inline-flex items-center hover:text-primary hover:underline transition-colors duration-200"
-          >
-            <Icon name={s.icon} size={16} class="mt-px mr-1" />
-            <span class="text-sm">{s.name}</span>
-            <Icon name="fa7-solid:arrow-right" size={12} class="ml-0.5" />
-          </a>
-        ))
-      }
-    </nav>
-  </section>
+    <p>
+      You can find me on <a href={social.github} target="_blank" rel="noopener noreferrer" class="link">GitHub</a>
+      and <a href={social.linkedin} target="_blank" rel="noopener noreferrer" class="link">LinkedIn</a>,
+      message me on <a href={social.discord} target="_blank" rel="noopener noreferrer" class="link">Discord</a>,
+      or reach me via <a href={social.email} class="link">email</a>.
+    </p>
+  </div>
 
-  <section class="mt-8">
-    <h2 class="font-serif font-medium text-lg text-foreground">Projects</h2>
-    <div class="mt-2 space-y-2">
-      {
-        projects
-          .filter((p) => !p.hidden)
-          .map((p) => <ProjectCard project={p} />)
-      }
-    </div>
+  <Section title="Projects">
+    <ProjectRows groups={groups} />
+  </Section>
 
-    <Accordion>
-      <div slot="content" class="space-y-2">
-        {
-          projects
-            .filter((e) => e.hidden)
-            .map((p) => <ProjectCard project={p} />)
-        }
-      </div>
-    </Accordion>
-  </section>
+  {
+    posts.length > 0 && (
+      <Section title="Writing">
+        {posts.map((p, i) => {
+          const year = p.data.date.getFullYear();
+          const first = i === 0 || posts[i - 1].data.date.getFullYear() !== year;
+          return (
+            <Row label={first ? String(year) : undefined} href={`/posts/${p.id}`}>
+              {p.data.title}
+              <Fragment slot="end">
+                {p.data.date.toLocaleDateString("en-NZ", { day: "2-digit", month: "2-digit" })}
+              </Fragment>
+            </Row>
+          );
+        })}
+      </Section>
+    )
+  }
 </Layout>

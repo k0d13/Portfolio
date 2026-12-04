@@ -3,11 +3,9 @@ import LanyardStatus from "./lanyard-status";
 import LocalTime from "./local-time";
 ---
 
-<footer>
-  <hr />
-
-  <div class="flex items-center justify-between py-1 gap-2 noscript:hidden">
-    <LanyardStatus client:load transition:persist />
-    <LocalTime client:load transition:persist />
-  </div>
+<footer
+  class="mt-20 flex items-center justify-between gap-4 text-muted noscript:hidden"
+>
+  <LanyardStatus client:load transition:persist />
+  <LocalTime client:load transition:persist />
 </footer>

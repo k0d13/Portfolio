@@ -1,82 +1,113 @@
-import type { Icon } from "virtual:astro-icon";
-
 export type Project = {
   name: string;
+  url: string;
   logo?: string;
-  hidden?: boolean;
   description: string;
-  links: Array<{
-    name: string;
-    url: string;
-    icon?: Icon;
-  }>;
+  /** Shown instead of the link's domain, for when it's long or unhelpful */
+  linkLabel?: string;
+  /** Tucked behind its group's "more" toggle */
+  more?: boolean;
+};
+
+export type ProjectGroup = {
+  label: string;
+  projects: Project[];
 };
 
 export default [
   {
-    name: "Evaluate",
-    logo: "/projects/evaluate.png",
-    description:
-      "Run code in any programming language from anywhere, anytime, using the web app, browser extension, or Discord bot.",
-    links: [
-      { name: "website", url: "https://evaluate.run" },
+    label: "Apps",
+    projects: [
       {
-        name: "browser extension",
-        url: "https://evaluate.run/products/browser-extension",
-        icon: "fa7-brands:chrome",
+        name: "Reckon",
+        url: "https://reckon.so",
+        logo: "/projects/reckon.svg",
+        description:
+          "A guessing game on real numbers. Call which of two is higher, or slot each into a line, and see how long your streak lasts.",
       },
       {
-        name: "discord bot",
-        url: "https://evaluate.run/products/discord-bot",
-        icon: "fa7-brands:discord",
+        name: "Evaluate",
+        url: "https://evaluate.run",
+        logo: "/projects/evaluate.png",
+        description:
+          "Run code in 70+ languages from the web, a browser extension, or a Discord bot.",
       },
       {
-        name: "source",
-        url: "https://github.com/k0d13/evaluate",
-        icon: "fa7-brands:github",
+        name: "Regexplain",
+        url: "https://regexpla.in",
+        logo: "https://regexpla.in/favicon.svg",
+        description:
+          "Turn any regular expression into an interactive railroad diagram, with plain-English explanations and live matching.",
+        more: true,
+      },
+      {
+        name: "Tinct",
+        url: "https://tinct.ink",
+        logo: "https://tinct.ink/favicon.svg",
+        description:
+          "Pull a colour palette from any image, and see which combinations are clear and balanced enough to ship.",
+        more: true,
       },
     ],
   },
 
   {
-    name: "Regexplain",
-    logo: "https://regexpla.in/favicon.svg",
-    description:
-      "Turn any regular expression into a clear, interactive railroad diagram, with plain-English explanations and live match testing.",
-    links: [{ name: "website", url: "https://regexpla.in" }],
-  },
-
-  {
-    name: "Tinct",
-    logo: "https://tinct.ink/favicon.svg",
-    description:
-      "Pull colour palettes from any image, Tinct extracts the colours that define it, then highlights combinations that are clear, balanced, and ready to ship.",
-    links: [{ name: "website", url: "https://tinct.ink" }],
-  },
-
-  {
-    name: "NPM Packages",
-    hidden: true,
-    description: "Add WebSocets to Next.js routes; format and parse durations with localisation.",
-    links: [
+    label: "Open source",
+    projects: [
       {
-        name: "source",
-        url: "https://github.com/k0d13?tab=repositories&q=node+module&type=source",
-        icon: "fa7-brands:github",
+        name: "next-ws",
+        url: "https://github.com/k0d13/next-ws",
+        description: "WebSockets inside Next.js app routes.",
+      },
+      {
+        name: "SayKit",
+        url: "https://saykit.js.org",
+        description:
+          "Compile-time i18n for JavaScript, with adapters for React, Next.js and more.",
+      },
+      {
+        name: "Epic Games for Steam",
+        url: "https://github.com/k0d13/steam-epic-games",
+        description:
+          "Browse, install and launch your Epic Games library without leaving Steam.",
+      },
+      {
+        name: "enhanced-ms",
+        url: "https://github.com/k0d13/enhanced-ms",
+        description: "Format and parse time durations, with operators and localisation.",
+        more: true,
+      },
+      {
+        name: "Non-Steam Playtimes",
+        url: "https://steambrew.app/plugin?id=02bed50d10a8",
+        description: "Track playtime in Steam for games and apps added from outside it.",
+        more: true,
+      },
+      {
+        name: "Size on Disk",
+        url: "https://steambrew.app/plugin?id=e73371b61eef",
+        description: "See how much space each game takes up, right in your Steam library.",
+        more: true,
+      },
+      {
+        name: "Fullscreen Notifications Fix",
+        url: "https://steambrew.app/plugin?id=84b2f76a6f1a",
+        description: "Make Steam notifications show up over fullscreen non-Steam games.",
+        more: true,
+      },
+      {
+        name: "Pūkeko",
+        url: "https://github.com/k0d13/pukeko",
+        description: "A personal Claude assistant on Discord, run from your own server.",
+        more: true,
+      },
+      {
+        name: "Switchboard",
+        url: "https://github.com/k0d13/Switchboard",
+        description:
+          "A Windows tray app for my PC utilities, like handing a shared monitor to my Xbox.",
+        more: true,
       },
     ],
   },
-  {
-    name: "Steam Client Plugins",
-    hidden: true,
-    description:
-      "Track non-Steam playtimes; fix fullscreen notifications; and display game sizes on disk.",
-    links: [
-      {
-        name: "source",
-        url: "https://github.com/k0d13?tab=repositories&q=steam+plugin&type=source",
-        icon: "fa7-brands:github",
-      },
-    ],
-  },
-] satisfies Project[] as Project[];
+] satisfies ProjectGroup[] as ProjectGroup[];

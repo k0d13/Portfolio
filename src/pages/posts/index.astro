@@ -1,35 +1,38 @@
 ---
 import { getCollection } from "astro:content";
 import Layout from "../_layout.astro";
-import PostCard from "../../components/post-card.astro";
+import Section from "../../components/section.astro";
+import Row from "../../components/row.astro";
 
 const posts = await getCollection("posts").then((posts) =>
   posts.sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf()),
 );
 ---
 
-<Layout title="Kodie • Posts" back={["/", "home"]}>
+<Layout title="Kodie • Writing" back={["/", "Kodie"]}>
   <header>
-    <h1 class="font-serif text-primary font-medium text-4xl">My Posts</h1>
-
-    <p class="text-balance mt-4 text-sm tracking-tight">
-      My thoughts on software development.
-    </p>
+    <h1 class="font-medium">Writing</h1>
+    <p class="text-muted">Thoughts on software development</p>
   </header>
 
   {
     posts.length > 0 ? (
-      <section class="mt-8 flex flex-col gap-2">
-        {posts.map((p) => (
-          <PostCard post={p} />
-        ))}
-      </section>
+      <Section title="Posts">
+        {posts.map((p, i) => {
+          const year = p.data.date.getFullYear();
+          const first = i === 0 || posts[i - 1].data.date.getFullYear() !== year;
+          return (
+            <Row label={first ? String(year) : undefined} href={`/posts/${p.id}`}>
+              {p.data.title}
+              <Fragment slot="end">
+                {p.data.date.toLocaleDateString("en-NZ", { day: "2-digit", month: "2-digit" })}
+              </Fragment>
+            </Row>
+          );
+        })}
+      </Section>
     ) : (
-      <div class="flex items-center justify-center mt-12 mb-4 w-full">
-        <p class="text-sm tracking-tight">
-          Oops, looks like theres nothing here yet. Check back soon!
-        </p>
-      </div>
+      <p class="mt-8 text-muted">Nothing here yet, check back soon.</p>
     )
   }
 </Layout>

@@ -1,29 +1,14 @@
 ---
-const home = Astro.url.pathname === "/";
+type Props = { back: [`/${string}`, string] };
+const [href, label] = Astro.props.back;
 ---
 
-<nav class="flex items-center gap-4 *:nth-of-type-[2]:ml-auto">
-  <a href="/" target="_self" class="contents cursor-pointer">
-    <img src="/caramel.svg" height={18} width={18} class="select-none" />
-
-    {
-      !home && (
-        <span
-          transition:name="name"
-          class="text-primary font-serif font-medium hover:underline"
-        >
-          Kodie
-        </span>
-      )
-    }
-  </a>
-  
-
+<nav class="mb-10">
   <a
-    href="/skills"
+    href={href}
     target="_self"
-    class="hover:text-primary hover:underline transition-colors duration-200 ease-in-out"
+    class="text-muted hover:text-foreground transition-colors duration-150"
   >
-    skills
+    &larr; {label}
   </a>
 </nav>
