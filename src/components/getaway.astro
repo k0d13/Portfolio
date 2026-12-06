@@ -17,16 +17,35 @@
 </section>
 
 <script>
-  type Car = { x: number; lane: number; speed: number; cop: boolean };
+  // Traffic drives the same way as you, each car at its own fixed speed, so you
+  // overtake it. Cops are faster than you: they come up from behind, flashing
+  // first so you see them coming, and steer into your lane
+  type Npc = { x: number; lane: number; speed: number };
+  type Cop = { x: number; y: number; lane: number; warn: number; v: number; think: number; fade: number };
   type State = "ready" | "driving" | "wasted";
+  // Where a car will be on screen t seconds from now, used to check a gap exists
+  type Path = { lane: number; at: (t: number) => number };
 
   const lanes = 3;
+  const allLanes = (1 << lanes) - 1;
   const laneHeight = 40;
   const carWidth = 38;
   const carHeight = 18;
   const playerX = 48;
-  const trafficSpeed = 0.7;
-  const stagger = 24;
+  const slowest = 40;
+  const fastest = 150;
+  const spacing = 14;
+
+  // Everything ramps smoothly with time rather than in steps. Your speed and the
+  // traffic keep climbing, the stars only bring in more and faster cops
+  const pace = () => 240 + 260 * (1 - Math.exp(-elapsed / 80)) + 0.8 * elapsed;
+  const acceleration = () => (260 / 80) * Math.exp(-elapsed / 80) + 0.8;
+  const traffic = () => (0.8 + 1.4 * (1 - Math.exp(-elapsed / 70))) * (pace() / 240);
+  const wanted = () => Math.min(6, Math.floor(elapsed / 15));
+  const chase = () => 70 + wanted() * 14;
+  const warning = () => 1.4 - wanted() * 0.1;
+  const copLimit = () => Math.ceil(wanted() / 2);
+  const copEvery = () => 13 - wanted() * 1.5 + Math.random() * 3;
 
   let state: State = "ready";
   let open = false;
@@ -36,8 +55,10 @@
   let distance = 0;
   let lane = 1;
   let y = 0;
-  let traffic: Car[] = [];
-  let untilSpawn = 0;
+  let cars: Npc[] = [];
+  let cops: Cop[] = [];
+  let untilCar = 0;
+  let untilCop = Infinity;
   let dash = 0;
   let width = 0;
   let colours = { line: "", muted: "", foreground: "" };
@@ -112,8 +133,8 @@
   const active = () => document.documentElement.dataset.theme === "gta";
   const touch = () => matchMedia("(pointer: coarse)").matches;
   const centre = (l: number) => l * laneHeight + laneHeight / 2;
-  const speed = () => 260 + elapsed * 10;
-  const wanted = () => Math.min(6, Math.floor(elapsed / 10));
+  const shuffle = <T,>(items: T[]) => items.sort(() => Math.random() - 0.5);
+  const overlaps = (x: number) => x < playerX + carWidth - 4 && x + carWidth - 4 > playerX;
 
   function show(title: string, hint: string, tone = "") {
     const el = part("title");
@@ -145,14 +166,169 @@
     };
   }
 
+  // Fairness ---------------------------------------------------------------
+
+  // Your road speed keeps rising, so integrate it rather than assume it holds
+  function carPath(car: Npc): Path {
+    const closing = pace() - car.speed;
+    const a = acceleration();
+    return { lane: car.lane, at: (t) => car.x - closing * t - 0.5 * a * t * t };
+  }
+
+  function copPath(cop: Cop, l = cop.lane): Path {
+    const v = chase();
+    if (cop.warn <= 0) return { lane: l, at: (t) => cop.x + v * t };
+    const warn = cop.warn;
+    return { lane: l, at: (t) => (t < warn ? -Infinity : -carWidth + v * (t - warn)) };
+  }
+
+  const step = 0.08;
+  const horizon = 8;
+  const margin = 2;
+
+  // Steps through the next few seconds, tracking which lanes you could be in
+  // while moving at most one lane per step. A lane only counts as clear with a
+  // bit of time either side, so every escape leaves room to react
+  function escapable(paths: Path[], from: number) {
+    const steps = Math.ceil(horizon / step);
+    const blocked = Array.from({ length: steps + 1 }, (_, k) => {
+      let mask = 0;
+      for (const path of paths) if (overlaps(path.at(k * step))) mask |= 1 << path.lane;
+      return mask;
+    });
+    let reach = from;
+    for (let k = 0; k <= steps; k++) {
+      let near = 0;
+      for (let j = Math.max(0, k - margin); j <= Math.min(steps, k + margin); j++) near |= blocked[j];
+      if (k > 0) reach |= ((reach << 1) | (reach >> 1)) & allLanes;
+      reach &= ~near;
+      if (!reach) return false;
+    }
+    return true;
+  }
+
+  // Would adding these cars still leave a way through from the lane you're in?
+  // If you've already driven into trouble, fall back to any lane at all
+  function fair(extra: Path[], except?: Cop) {
+    const base = [...cars.map(carPath), ...cops.filter((c) => c !== except).map((c) => copPath(c))];
+    const from = escapable(base, 1 << lane) ? 1 << lane : allLanes;
+    return escapable([...base, ...extra], from);
+  }
+
+  // Traffic ----------------------------------------------------------------
+
+  // Lanes fill independently at random, so there's no wave pattern to learn.
+  // A new car never spawns on top of another, never catches the car ahead of
+  // it before that one is past you, and never closes the last way through
+  function spawnCar() {
+    const x = width + 10;
+    for (const l of shuffle([0, 1, 2])) {
+      if ([...cars, ...cops].some((c) => c.lane === l && c.x + carWidth + spacing > x)) continue;
+      let low = slowest;
+      const ahead = cars.filter((c) => c.lane === l).sort((a, b) => b.x - a.x)[0];
+      if (ahead) {
+        const gap = x - ahead.x - carWidth - spacing;
+        const exit = Math.max(0, ahead.x + carWidth) / (pace() - ahead.speed);
+        low = Math.max(low, ahead.speed - gap / Math.max(exit, 0.01));
+      }
+      if (low > fastest) continue;
+      const car = { x, lane: l, speed: low + Math.random() * (fastest - low) };
+      if (!fair([carPath(car)])) continue;
+      cars.push(car);
+      return true;
+    }
+    return false;
+  }
+
+  function spawnCop() {
+    const order = [lane, ...shuffle([0, 1, 2].filter((l) => l !== lane))];
+    for (const l of order) {
+      if (cops.some((c) => c.lane === l && c.x < playerX)) continue;
+      const cop = { x: -carWidth - 10, y: centre(l), lane: l, warn: warning(), v: chase(), think: 0, fade: 1 };
+      if (!fair([copPath(cop)])) continue;
+      cops.push(cop);
+      return true;
+    }
+    return false;
+  }
+
+  function blocker(cop: Cop, l: number) {
+    let nearest: { gap: number; v: number } | undefined;
+    for (const c of cars) {
+      const gap = c.x - cop.x - carWidth;
+      if (c.lane === l && c.x > cop.x && (!nearest || gap < nearest.gap)) nearest = { gap, v: c.speed - pace() };
+    }
+    for (const c of cops) {
+      const gap = c.x - cop.x - carWidth;
+      if (c !== cop && c.warn <= 0 && c.fade === 1 && c.lane === l && c.x > cop.x && (!nearest || gap < nearest.gap))
+        nearest = { gap, v: c.v };
+    }
+    return nearest;
+  }
+
+  function clearLane(cop: Cop, l: number) {
+    return (
+      l >= 0 &&
+      l < lanes &&
+      ![...cars, ...cops].some(
+        (c) => c !== cop && c.lane === l && c.x > cop.x - carWidth - 20 && c.x < cop.x + carWidth + 160,
+      ) &&
+      fair([copPath(cop, l)], cop)
+    );
+  }
+
+  // Cops head for your lane while behind you and swerve round traffic, but hold
+  // their lane while alongside you so they never sideswipe you unannounced.
+  // Braking only ever pulls a cop away from you, so once one is past you and
+  // boxed in it fades out instead of drifting back into you
+  function driveCop(cop: Cop, dt: number) {
+    if (cop.warn > 0) {
+      cop.warn -= dt;
+      return;
+    }
+    if (cop.fade < 1) {
+      cop.fade -= dt * 4;
+      cop.x += cop.v * dt;
+      return;
+    }
+    let v = chase();
+    const ahead = blocker(cop, cop.lane);
+    // A swerve takes about half a second, so commit to a lane well before reaching you
+    const alongside = cop.x + carWidth > playerX - 24 - v * 0.5 && cop.x < playerX + carWidth + 24;
+    const settled = Math.abs(cop.y - centre(cop.lane)) < 2;
+    cop.think -= dt;
+    if (!alongside && settled && cop.think <= 0) {
+      cop.think = 0.25;
+      const towards = cop.lane + Math.sign(lane - cop.lane);
+      if (ahead && ahead.gap < 80) {
+        const dodge = [towards, cop.lane - 1, cop.lane + 1].find((l) => l !== cop.lane && clearLane(cop, l));
+        if (dodge !== undefined) cop.lane = dodge;
+      } else if (cop.x < playerX - carWidth && towards !== cop.lane && clearLane(cop, towards)) {
+        cop.lane = towards;
+      }
+    }
+    const still = blocker(cop, cop.lane);
+    if (still && still.gap < 30) {
+      if (cop.x > playerX + carWidth) cop.fade -= 0.01;
+      else v = Math.min(v, still.v);
+    }
+    cop.v = v;
+    cop.x += v * dt;
+    cop.y += (centre(cop.lane) - cop.y) * Math.min(1, dt * 8);
+  }
+
+  // Loop -------------------------------------------------------------------
+
   function reset() {
     state = "ready";
     elapsed = 0;
     distance = 0;
     lane = 1;
     y = centre(lane);
-    traffic = [];
-    untilSpawn = 0.6;
+    cars = [];
+    cops = [];
+    untilCar = 0.6;
+    untilCop = Infinity;
     show("Getaway", touch() ? "Tap to drive, tap above or below the car to switch lanes" : "Press space to drive, then ↑ ↓ to switch lanes");
     stars();
     draw(performance.now());
@@ -173,56 +349,40 @@
     lane = Math.max(0, Math.min(lanes - 1, lane + direction));
   }
 
-  // Traffic comes in waves that block one or two lanes, never all three. Every
-  // car moves at the same speed, so waves keep their spacing and never overlap,
-  // and the next wave waits until there is a clear gap to change lanes in
-  function spawn() {
-    const blocked = Math.random() < 0.35 + wanted() * 0.07 ? 2 : 1;
-    const taken = [0, 1, 2].sort(() => Math.random() - 0.5).slice(0, blocked);
-    for (const l of taken) {
-      traffic.push({
-        x: width + 20 + Math.random() * stagger,
-        lane: l,
-        speed: trafficSpeed,
-        cop: wanted() >= 2 && Math.random() < 0.15 * wanted(),
-      });
-    }
-    // Time for a car to pass the player, plus a gap that shrinks as it gets faster
-    const closing = speed() * trafficSpeed;
-    const passing = (carWidth * 2 + stagger) / closing;
-    const gap = Math.max(0.2, 0.6 - elapsed * 0.006);
-    untilSpawn = passing + gap + Math.random() * 0.2;
-  }
-
   function tick(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const before = wanted();
     elapsed += dt;
-    distance += speed() * dt;
-    if (wanted() !== before) stars();
+    distance += pace() * dt;
+    if (wanted() !== before) {
+      stars();
+      if (before === 0) untilCop = 1.5;
+    }
 
     y += (centre(lane) - y) * Math.min(1, dt * 16);
-    dash = (dash + speed() * dt) % 28;
+    dash = (dash + pace() * dt) % 28;
 
-    untilSpawn -= dt;
-    if (untilSpawn <= 0) spawn();
-    for (const car of traffic) car.x -= speed() * car.speed * dt;
-    traffic = traffic.filter((car) => car.x > -carWidth - 10);
+    untilCar -= dt;
+    if (untilCar <= 0) untilCar = spawnCar() ? (0.4 + Math.random() * 1.2) / traffic() : 0.12;
+    untilCop -= dt;
+    if (untilCop <= 0) untilCop = cops.length < copLimit() && spawnCop() ? copEvery() : 0.4;
 
-    const hit = traffic.some(
-      (car) =>
-        car.x < playerX + carWidth - 4 &&
-        car.x + carWidth - 4 > playerX &&
-        Math.abs(centre(car.lane) - y) < carHeight - 4,
-    );
+    for (const car of cars) car.x -= (pace() - car.speed) * dt;
+    for (const cop of cops) driveCop(cop, dt);
+    cars = cars.filter((c) => c.x > -carWidth - 10);
+    cops = cops.filter((c) => c.warn > 0 || (c.fade > 0 && c.x < width + 20 && c.x > -carWidth - 60));
+
+    const near = (cy: number) => Math.abs(cy - y) < carHeight - 4;
+    const crashed = cars.some((c) => overlaps(c.x) && near(centre(c.lane)));
+    const busted = cops.some((c) => c.warn <= 0 && c.fade === 1 && overlaps(c.x) && near(c.y));
 
     draw(now);
-    if (hit) return wasted();
+    if (crashed || busted) return wasted(busted && !crashed);
     frame = requestAnimationFrame(tick);
   }
 
-  function wasted() {
+  function wasted(busted: boolean) {
     state = "wasted";
     cancelAnimationFrame(frame);
     hush(0.8);
@@ -231,13 +391,15 @@
     localStorage.setItem("getaway-best", String(Math.max(metres, previous)));
     const again = touch() ? "tap to go again" : "space to go again";
     show(
-      "Wasted",
+      busted ? "Busted" : "Wasted",
       metres > previous
         ? `${metres.toLocaleString()} m, a new best, ${again}`
         : `${metres.toLocaleString()} m, best ${previous.toLocaleString()} m, ${again}`,
-      "wasted",
+      busted ? "busted" : "wasted",
     );
   }
+
+  // Drawing ----------------------------------------------------------------
 
   function car(ctx: CanvasRenderingContext2D, x: number, cy: number, fill: string | CanvasGradient) {
     const top = cy - carHeight / 2;
@@ -249,6 +411,14 @@
     ctx.beginPath();
     ctx.roundRect(x + carWidth * 0.52, top + 3, 9, carHeight - 6, 3);
     ctx.fill();
+  }
+
+  function lights(ctx: CanvasRenderingContext2D, x: number, cy: number, now: number) {
+    const flash = Math.floor(now / 140) % 2 === 0;
+    ctx.fillStyle = flash ? "#ff3d5a" : "#3d7bff";
+    ctx.fillRect(x, cy - 2.5, 5, 5);
+    ctx.fillStyle = flash ? "#3d7bff" : "#ff3d5a";
+    ctx.fillRect(x + 6, cy - 2.5, 5, 5);
   }
 
   function draw(now: number) {
@@ -275,16 +445,16 @@
     }
     ctx.setLineDash([]);
 
-    for (const t of traffic) {
-      const cy = centre(t.lane);
-      car(ctx, t.x, cy, t.cop ? colours.foreground : colours.muted);
-      if (t.cop) {
-        const flash = Math.floor(now / 140) % 2 === 0;
-        ctx.fillStyle = flash ? "#ff3d5a" : "#3d7bff";
-        ctx.fillRect(t.x + 12, cy - 2.5, 5, 5);
-        ctx.fillStyle = flash ? "#3d7bff" : "#ff3d5a";
-        ctx.fillRect(t.x + 18, cy - 2.5, 5, 5);
+    for (const c of cars) car(ctx, c.x, centre(c.lane), colours.muted);
+    for (const c of cops) {
+      if (c.warn > 0) {
+        lights(ctx, 2, c.y, now);
+        continue;
       }
+      ctx.globalAlpha = Math.max(0, c.fade);
+      car(ctx, c.x, c.y, colours.foreground);
+      lights(ctx, c.x + 12, c.y, now);
+      ctx.globalAlpha = 1;
     }
 
     const vice = ctx.createLinearGradient(playerX, 0, playerX + carWidth, 0);
@@ -293,6 +463,8 @@
     vice.addColorStop(1, "#bc75b9");
     car(ctx, playerX, y, vice);
   }
+
+  // Input ------------------------------------------------------------------
 
   function toggle(next = !open) {
     const el = root();
@@ -399,17 +571,29 @@
   .ga-title {
     display: block;
     font-weight: 500;
+    line-height: 1.5rem;
   }
 
-  .ga-title[data-tone="wasted"] {
+  .ga-title[data-tone="wasted"],
+  .ga-title[data-tone="busted"] {
     font-family: "Pricedown Bl", "Inter", system-ui, sans-serif;
     font-size: 1.5rem;
     line-height: 1.5rem;
     color: #e5321f;
   }
 
+  .ga-title[data-tone="busted"] {
+    color: #3d7bff;
+  }
+
   .ga-hint {
-    display: block;
+    /* Always two lines tall, so a hint that wraps never shifts the page */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    height: 2lh;
+    overflow: hidden;
     color: var(--color-muted);
     font-variant-numeric: tabular-nums;
   }

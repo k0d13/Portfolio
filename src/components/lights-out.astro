@@ -312,7 +312,13 @@
   }
 
   .lo-hint {
-    display: block;
+    /* Always two lines tall, so a hint that wraps never shifts the page */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    height: 2lh;
+    overflow: hidden;
     color: var(--color-muted);
   }
 
