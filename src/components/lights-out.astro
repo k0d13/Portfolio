@@ -1,28 +1,34 @@
 ---
 // Easter egg for the F1 theme: a start-lights reaction test that unfolds under
 // the header. Opened from the avatar, or by typing "lawson"
+import Leaderboard from "./leaderboard.astro";
 ---
 
 <section id="lights-out" class="lo" aria-label="Reaction time test" inert>
   <div class="lo-inner">
-    <button type="button" class="lo-gantry" data-lo-area aria-label="Start lights, react when they go out">
-      {
-        [0, 1, 2, 3, 4].map(() => (
-          <span class="lo-pod" aria-hidden="true">
-            <span />
-            <span />
-            <span class="lo-red" />
-            <span class="lo-red" />
-          </span>
-        ))
-      }
-    </button>
-    <div class="lo-row">
-      <div class="min-w-0">
-        <span class="lo-time" data-lo-time>Lights out</span>
-        <span class="lo-hint" data-lo-hint aria-live="polite"></span>
+    <div class="lo-game">
+      <div class="lo-main">
+        <button type="button" class="lo-gantry" data-lo-area aria-label="Start lights, react when they go out">
+          {
+            [0, 1, 2, 3, 4].map(() => (
+              <span class="lo-pod" aria-hidden="true">
+                <span />
+                <span />
+                <span class="lo-red" />
+                <span class="lo-red" />
+              </span>
+            ))
+          }
+        </button>
+        <div class="lo-row">
+          <div class="min-w-0">
+            <span class="lo-time" data-lo-time>Lights out</span>
+            <span class="lo-hint" data-lo-hint aria-live="polite"></span>
+          </div>
+          <span class="lo-best" data-lo-best></span>
+        </div>
       </div>
-      <span class="lo-best" data-lo-best></span>
+      <Leaderboard game="lights-out" unit="seconds" lower />
     </div>
   </div>
 </section>
@@ -39,6 +45,8 @@
   const action = () => (matchMedia("(pointer: coarse)").matches ? "Tap" : "Click or press space");
   const active = () => document.documentElement.dataset.theme === "f1";
   const seconds = (ms: number) => (ms / 1000).toFixed(3);
+  const board = (type: string, score?: number) =>
+    document.dispatchEvent(new CustomEvent(`leaderboard:${type}`, { detail: { game: "lights-out", score } }));
 
   // The start beeps are the broadcast clip, hotlinked so it stays out of the repo.
   // Its five beeps start 0.53 s in and are one second apart
@@ -149,6 +157,7 @@
     }
     best();
     show(seconds(ms), ms < previous ? "New best, go again?" : "Go again?", ms < previous ? "best" : "");
+    board("score", ms);
   }
 
   function toggle(open = state === "idle") {
@@ -162,6 +171,7 @@
       void audio.resume();
       clip ??= Object.assign(new Audio(clipUrl), { preload: "auto" });
       part("area").focus({ preventScroll: true });
+      board("open");
       run();
     } else {
       clear();
@@ -223,6 +233,27 @@
     margin: 0 -1.5rem -0.75rem;
   }
 
+  /* The game with its leaderboard to the right, stacked on narrow screens */
+  .lo-game {
+    display: flex;
+    align-items: start;
+    gap: 1.5rem;
+    margin-top: 2rem;
+  }
+
+  .lo-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  @media (max-width: 30rem) {
+    .lo-game {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.5rem;
+    }
+  }
+
   /* The gantry: a beam across the track with five light pods hanging off it */
   .lo-gantry {
     position: relative;
@@ -230,7 +261,6 @@
     justify-content: center;
     gap: 0.75rem;
     width: 100%;
-    margin-top: 2rem;
     padding-top: 0.75rem;
     cursor: pointer;
     outline: none;
