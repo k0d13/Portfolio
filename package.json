@@ -12,6 +12,7 @@
   "dependencies": {
     "astro": "^5.18.1",
     "astro-icon": "^1.1.5",
+    "obscenity": "^0.4.6",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",
     "use-lanyard": "^1.7.0"

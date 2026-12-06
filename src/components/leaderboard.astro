@@ -35,6 +35,8 @@ const { game, lower = false, unit } = Astro.props;
 </div>
 
 <script>
+  import { isRude } from "../utils/initials";
+
   type Entry = { initials: string; score: number };
   type Detail = { game: string; score?: number };
 
@@ -107,6 +109,7 @@ const { game, lower = false, unit } = Astro.props;
     const input = event.target as HTMLInputElement;
     if (!input.closest("[data-lb-form]")) return;
     input.value = input.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
+    input.setCustomValidity("");
   });
 
   document.addEventListener("submit", async (event) => {
@@ -116,8 +119,14 @@ const { game, lower = false, unit } = Astro.props;
     const el = form.closest<HTMLElement>("[data-lb]")!;
     const game = el.dataset.lb!;
     const entry = pending.get(game);
-    const initials = form.querySelector("input")!.value;
+    const input = form.querySelector("input")!;
+    const initials = input.value;
     if (!entry || initials.length !== 3) return;
+    if (isRude(initials)) {
+      input.setCustomValidity("Pick different initials");
+      input.reportValidity();
+      return;
+    }
 
     const res = await fetch(`/api/leaderboard/${game}`, {
       method: "POST",
@@ -177,6 +186,11 @@ const { game, lower = false, unit } = Astro.props;
     outline: none;
     border-color: var(--color-muted);
     box-shadow: inset 0 0 0 1px var(--color-muted);
+  }
+
+  .lb-form input:invalid {
+    border-color: #dc2626;
+    box-shadow: inset 0 0 0 1px #dc2626;
   }
 
   .lb-list {

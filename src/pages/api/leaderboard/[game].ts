@@ -1,4 +1,5 @@
 import type { APIRoute } from "astro";
+import { isRude } from "../../../utils/initials";
 
 export const prerender = false;
 
@@ -42,6 +43,7 @@ export const POST: APIRoute = async ({ params, locals, request }) => {
   const initials = String(body.initials ?? "").toUpperCase();
   const score = Number(body.score);
   if (!/^[A-Z]{3}$/.test(initials)) return json({ error: "Initials must be three letters" }, 400);
+  if (isRude(initials)) return json({ error: "Pick different initials" }, 400);
   if (!Number.isInteger(score) || score < ctx.game.min || score > ctx.game.max)
     return json({ error: "Score out of range" }, 400);
 
