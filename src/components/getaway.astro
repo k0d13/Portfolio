@@ -49,9 +49,9 @@ import Leaderboard from "./leaderboard.astro";
   const traffic = () => (0.8 + 1.4 * (1 - Math.exp(-elapsed / 70))) * (pace() / 240);
   const wanted = () => Math.min(6, Math.floor(elapsed / 15));
   const chase = () => 70 + wanted() * 14;
-  const warning = () => 1.4 - wanted() * 0.1;
-  const copLimit = () => Math.ceil(wanted() / 2);
-  const copEvery = () => 13 - wanted() * 1.5 + Math.random() * 3;
+  const warning = () => 1.4 - wanted() * 0.07;
+  // One cop at a time, the stars set how long until the next one turns up
+  const copGap = () => 10 - wanted() * 1.2 + Math.random() * 2;
 
   let state: State = "ready";
   let open = false;
@@ -252,7 +252,7 @@ import Leaderboard from "./leaderboard.astro";
     const order = [lane, ...shuffle([0, 1, 2].filter((l) => l !== lane))];
     for (const l of order) {
       if (cops.some((c) => c.lane === l && c.x < playerX)) continue;
-      const cop = { x: -carWidth - 10, y: centre(l), lane: l, warn: warning(), v: chase(), think: 0, fade: 1 };
+      const cop = { x: -carWidth, y: centre(l), lane: l, warn: warning(), v: chase(), think: 0, fade: 1 };
       if (!fair([copPath(cop)])) continue;
       cops.push(cop);
       return true;
@@ -358,14 +358,15 @@ import Leaderboard from "./leaderboard.astro";
   }
 
   function tick(now: number) {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // The first frame can be stamped just before the run started, so never step backwards
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
     const before = wanted();
     elapsed += dt;
     distance += pace() * dt;
     if (wanted() !== before) {
       stars();
-      if (before === 0) untilCop = 1.5;
+      if (before === 0 && wanted() === 1) untilCop = 1.5;
     }
 
     y += (centre(lane) - y) * Math.min(1, dt * 16);
@@ -373,13 +374,14 @@ import Leaderboard from "./leaderboard.astro";
 
     untilCar -= dt;
     if (untilCar <= 0) untilCar = spawnCar() ? (0.4 + Math.random() * 1.2) / traffic() : 0.12;
-    untilCop -= dt;
-    if (untilCop <= 0) untilCop = cops.length < copLimit() && spawnCop() ? copEvery() : 0.4;
+    if (!cops.length) untilCop -= dt;
+    if (untilCop <= 0) untilCop = spawnCop() ? copGap() : 0.4;
 
     for (const car of cars) car.x -= (pace() - car.speed) * dt;
     for (const cop of cops) driveCop(cop, dt);
     cars = cars.filter((c) => c.x > -carWidth - 10);
-    cops = cops.filter((c) => c.warn > 0 || (c.fade > 0 && c.x < width + 20 && c.x > -carWidth - 60));
+    // A cop that falls back off the road is gone for good, never sneaking back in unannounced
+    cops = cops.filter((c) => c.warn > 0 || (c.fade > 0 && c.x < width + 20 && c.x > -carWidth - 2));
 
     const near = (cy: number) => Math.abs(cy - y) < carHeight - 4;
     const crashed = cars.some((c) => overlaps(c.x) && near(centre(c.lane)));
